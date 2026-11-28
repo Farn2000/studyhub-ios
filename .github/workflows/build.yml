@@ -1,0 +1,48 @@
+# Unsigned StudyHub.ipa (app + widget extension) for Sideloadly, which signs it with the user's Apple ID.
+# Download: Actions > latest run > Artifacts > StudyHub-ipa.
+name: build-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project StudyHub.xcodeproj -scheme StudyHub -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 \
+          || { grep -E "error:|warning: .*Swift" build.log | head -60; tail -40 build.log; exit 1; }
+
+      - name: Package
+        run: |
+          set -e
+          APP=build/Build/Products/Release-iphoneos/StudyHub.app
+          test -d "$APP/PlugIns/StudyHubWidget.appex" || { echo "::error::widget extension not embedded"; ls -R "$APP" | head -50; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry StudyHub.ipa Payload
+          ls -la StudyHub.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StudyHub-ipa
+          path: StudyHub.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
