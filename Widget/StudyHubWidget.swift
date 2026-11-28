@@ -1,5 +1,5 @@
 // StudyHub widget (2026-11-28). Reads GET <server>/api/widget (server/Widget.cs) with the X-Token header.
-// The server and token come from the login link the user already has (https://study.ionixwl.online/?token=…), pasted
+// The server and token come from the login link the user already has (https://study.example.com/?token=…), pasted
 // once in the widget's own settings: no shared app group, so it works with a free Apple ID through Sideloadly.
 // Sizes: small / medium (home screen), rectangular / inline / circular (lock screen).
 import AppIntents
@@ -80,7 +80,7 @@ struct LinkIntent: WidgetConfigurationIntent {
 struct Account {
     let base: URL
     let token: String
-    /// "https://study.ionixwl.online/?token=abc" -> base https://study.ionixwl.online, token abc
+    /// "https://study.example.com/?token=abc" -> base https://study.example.com, token abc
     init?(_ link: String) {
         guard let c = URLComponents(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = c.scheme, let host = c.host,
