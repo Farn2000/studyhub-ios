@@ -33,6 +33,8 @@ struct WData: Codable {
     let warn: [WWarn]
     let quizDue: Int
     let focusToday: Int
+    /// เงิน page (2026-11-30): what is left to spend today; optional so data cached by the old build still decodes
+    let moneyLeftToday: Double?
 }
 
 enum Fmt {
@@ -43,6 +45,10 @@ enum Fmt {
         return f.date(from: s)
     }
     static let th = Locale(identifier: "th_TH")
+    static func baht(_ v: Double) -> String {
+        let f = NumberFormatter(); f.numberStyle = .decimal; f.maximumFractionDigits = 0
+        return "฿" + (f.string(from: NSNumber(value: abs(v.rounded()))) ?? "\(Int(abs(v)))")
+    }
     static func time(_ d: Date) -> String {
         let f = DateFormatter(); f.locale = th; f.timeZone = TimeZone(identifier: "Asia/Bangkok"); f.dateFormat = "HH:mm"
         return f.string(from: d)
@@ -198,13 +204,25 @@ struct Footer: View {
     }
 }
 
+/// "ใช้ได้วันนี้ ฿320", red "เกินงบวันนี้ ฿80" when over
+struct MoneyLine: View {
+    let d: WData
+    var body: some View {
+        if let m = d.moneyLeftToday {
+            Label(m < 0 ? "เกินงบวันนี้ " + Fmt.baht(m) : "ใช้ได้วันนี้ " + Fmt.baht(m), systemImage: "wallet.pass")
+                .font(.caption2.weight(.semibold)).foregroundStyle(m < 0 ? Color.red : Color.green)
+                .labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+}
+
 struct SmallView: View {
     let e: Entry
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ClassBlock(e: e, compact: true)
             Spacer(minLength: 4)
-            if let d = e.data { Footer(d: d) }
+            if let d = e.data { MoneyLine(d: d); Footer(d: d) }
         }
     }
 }
@@ -219,6 +237,7 @@ struct MediumView: View {
                 if let x = e.data?.exam, let days = x.days {
                     Text("\(x.title ?? "สอบ") อีก \(days) วัน").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
+                if let d = e.data { MoneyLine(d: d) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
@@ -253,11 +272,19 @@ struct RectView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(isNow(c, e) ? "กำลังเรียน" : "ถัดไป · " + Fmt.day(c.startDate, from: e.date)).font(.caption2).lineLimit(1)
                 Text(c.title).font(.headline).lineLimit(1).widgetAccentable()
-                Text("\(Fmt.time(c.startDate)) · \(c.room)").font(.caption).lineLimit(1)
+                Text("\(Fmt.time(c.startDate)) · \(c.room)" + money).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             }
         } else {
-            Text("ไม่มีคาบเรียน 7 วันนี้").font(.caption)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("ไม่มีคาบเรียน 7 วันนี้").font(.caption)
+                if !money.isEmpty { Text("วันนี้ใช้ได้ " + money.dropFirst(3)).font(.caption).widgetAccentable() }
+            }
         }
+    }
+    /// the lock screen has three lines: today's money rides on the time/room line (" · ฿320", " · -฿80")
+    var money: String {
+        guard let m = e.data?.moneyLeftToday else { return "" }
+        return " · " + (m < 0 ? "-" : "") + Fmt.baht(m)
     }
 }
 
@@ -322,7 +349,7 @@ struct StudyHubWidget: Widget {
             EntryView(e: e)
         }
         .configurationDisplayName("StudyHub")
-        .description("คาบถัดไป ห้อง งานใกล้ส่ง และวันสอบ")
+        .description("คาบถัดไป ห้อง งานใกล้ส่ง วันสอบ และเงินที่ใช้ได้วันนี้")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -337,6 +364,6 @@ enum Sample {
                      classes: [WClass(name: "Problem Solving", short: "Problem Solving", color: "#e8b52e", room: "1-B4-16",
                                       start: f.string(from: s), end: f.string(from: e), att: nil)],
                      due: [WDue(title: "Homework 1", course: "PSA", due: f.string(from: Date().addingTimeInterval(20 * 3600)))],
-                     exam: WExam(title: "สอบกลางภาค", date: nil, days: 44), warn: [], quizDue: 6, focusToday: 0)
+                     exam: WExam(title: "สอบกลางภาค", date: nil, days: 44), warn: [], quizDue: 6, focusToday: 0, moneyLeftToday: 320)
     }
 }
